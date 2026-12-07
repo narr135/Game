@@ -1,10 +1,13 @@
 using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.UI;
 using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 public class RebindMenuUI : MonoBehaviour
 {
+    private const float ConfirmWindow = 3f;
+
     [Header("Prefab + Container")]
     [SerializeField] private RebindRowUI rowPrefab;
     [SerializeField] private Transform rowContainer;
@@ -16,27 +19,19 @@ public class RebindMenuUI : MonoBehaviour
 
     private readonly List<RebindRowUI> spawnedRows = new List<RebindRowUI>();
 
-    private static readonly (string map, string action, int idx, string label)[] RowDefinitions =
-    {
-        // Player 1
-        ("Player1", "Move",   1, "P1  Move Left"),
-        ("Player1", "Move",   2, "P1  Move Right"),
-        ("Player1", "Jump",   0, "P1  Jump"),
-        ("Player1", "Crouch", 0, "P1  Crouch"),
-        ("Player1", "Fire",   0, "P1  Fire"),
-
-        // Player 2
-        ("Player2", "Move",   1, "P2  Move Left"),
-        ("Player2", "Move",   2, "P2  Move Right"),
-        ("Player2", "Jump",   0, "P2  Jump"),
-        ("Player2", "Crouch", 0, "P2  Crouch"),
-        ("Player2", "Fire",   0, "P2  Fire"),
-    };
+    private TextMeshProUGUI resetLabel;
+    private string resetDefaultText;
+    private bool confirmReset;
+    private float confirmDeadline;
 
     private void Awake()
     {
         if (resetAllButton != null)
+        {
+            resetLabel = resetAllButton.GetComponentInChildren<TextMeshProUGUI>();
+            resetDefaultText = resetLabel != null ? resetLabel.text : "Reset All";
             resetAllButton.onClick.AddListener(OnResetAllClicked);
+        }
 
         if (backButton != null)
             backButton.onClick.AddListener(OnBackClicked);
@@ -44,6 +39,8 @@ public class RebindMenuUI : MonoBehaviour
 
     private void OnEnable()
     {
+        ResetConfirmation();
+
         if (InputRebinder.Instance != null)
             InputRebinder.Instance.OnRebindsChanged += RefreshAllRows;
 
@@ -53,18 +50,28 @@ public class RebindMenuUI : MonoBehaviour
 
     private void OnDisable()
     {
+        ResetConfirmation();
+
         if (InputRebinder.Instance != null)
             InputRebinder.Instance.OnRebindsChanged -= RefreshAllRows;
+    }
+
+    private void Update()
+    {
+        if (!confirmReset || Time.unscaledTime < confirmDeadline)
+            return;
+
+        ResetConfirmation();
     }
 
     private void BuildRowsIfNeeded()
     {
         if (spawnedRows.Count > 0) return;
 
-        foreach (var def in RowDefinitions)
+        foreach (var def in BindingCatalog.RebindRows)
         {
             var row = Instantiate(rowPrefab, rowContainer);
-            row.Setup(def.map, def.action, def.idx, def.label);
+            row.Setup(def.Map, def.Action, def.Index, def.Label);
             spawnedRows.Add(row);
         }
     }
@@ -79,12 +86,41 @@ public class RebindMenuUI : MonoBehaviour
 
     private void OnResetAllClicked()
     {
-        InputRebinder.Instance.ResetAllBindings();
+        if (!confirmReset)
+        {
+            GameAudio.Instance?.Play(Sfx.UiClick);
+            confirmReset = true;
+            confirmDeadline = Time.unscaledTime + ConfirmWindow;
+            if (resetLabel != null) resetLabel.text = "Confirm?";
+            return;
+        }
+
+        GameAudio.Instance?.Play(Sfx.Confirm);
+        ResetConfirmation();
+
+        if (InputRebinder.Instance != null)
+            InputRebinder.Instance.ResetAllBindings();
+    }
+
+    private void ResetConfirmation()
+    {
+        confirmReset = false;
+        if (resetLabel != null) resetLabel.text = resetDefaultText;
     }
 
     private void OnBackClicked()
     {
+        GameAudio.Instance?.Play(Sfx.UiClick);
+        ResetConfirmation();
+
         if (pauseMenuPanel != null) pauseMenuPanel.SetActive(true);
         gameObject.SetActive(false);
+
+        if (EventSystem.current != null && pauseMenuPanel != null)
+        {
+            var first = pauseMenuPanel.GetComponentInChildren<Selectable>(false);
+            if (first != null)
+                EventSystem.current.SetSelectedGameObject(first.gameObject);
+        }
     }
 }

@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+[DefaultExecutionOrder(-100)]
 public class GameInput : MonoBehaviour
 {
     public static GameInput Instance { get; private set; }
@@ -11,24 +12,29 @@ public class GameInput : MonoBehaviour
     private InputActionMap player1Map;
     private InputActionMap player2Map;
     private InputActionMap uiMap;
+    private InputAction cancelAction;
+
+    private readonly PlayerInputState player1 = new PlayerInputState();
+    private readonly PlayerInputState player2 = new PlayerInputState();
+
+    private Gamepad lastPlayer1Gamepad;
+    private Gamepad lastPlayer2Gamepad;
 
     // Player 1
-    public float Move1 { get; private set; }
-    public bool Jump1Pressed { get; private set; }
-    public bool Crouch1Held { get; private set; }
-    public bool Fire1Pressed { get; private set; }
-    public bool Fire1Held { get; private set; }
+    public float Move1 => player1.Move;
+    public bool Jump1Pressed => player1.JumpPressed;
+    public bool Fire1Pressed => player1.FirePressed;
+    public bool Fire1Held => player1.FireHeld;
 
     // Player 2
-    public float Move2 { get; private set; }
-    public bool Jump2Pressed { get; private set; }
-    public bool Crouch2Held { get; private set; }
-    public bool Fire2Pressed { get; private set; }
-    public bool Fire2Held { get; private set; }
+    public float Move2 => player2.Move;
+    public bool Jump2Pressed => player2.JumpPressed;
+    public bool Fire2Pressed => player2.FirePressed;
+    public bool Fire2Held => player2.FireHeld;
 
     // UI
     public bool CancelPressed { get; private set; }
-    public bool BothFireHeld => Fire1Held && Fire2Held;
+    public bool BothFireHeld => player1.FireHeld && player2.FireHeld;
 
     private void Awake()
     {
@@ -37,32 +43,18 @@ public class GameInput : MonoBehaviour
             Destroy(gameObject);
             return;
         }
+
         Instance = this;
 
         player1Map = inputActions.FindActionMap("Player1", throwIfNotFound: true);
         player2Map = inputActions.FindActionMap("Player2", throwIfNotFound: true);
         uiMap      = inputActions.FindActionMap("UI",      throwIfNotFound: true);
 
-        // Player 1
-        player1Map.FindAction("Move").performed   += ctx => Move1 = ctx.ReadValue<float>();
-        player1Map.FindAction("Move").canceled    += ctx => Move1 = 0f;
-        player1Map.FindAction("Jump").performed   += ctx => Jump1Pressed = true;
-        player1Map.FindAction("Crouch").performed += ctx => Crouch1Held = true;
-        player1Map.FindAction("Crouch").canceled  += ctx => Crouch1Held = false;
-        player1Map.FindAction("Fire").performed   += ctx => { Fire1Pressed = true; Fire1Held = true; };
-        player1Map.FindAction("Fire").canceled    += ctx => Fire1Held = false;
+        player1.Bind(player1Map);
+        player2.Bind(player2Map);
 
-        // Player 2
-        player2Map.FindAction("Move").performed   += ctx => Move2 = ctx.ReadValue<float>();
-        player2Map.FindAction("Move").canceled    += ctx => Move2 = 0f;
-        player2Map.FindAction("Jump").performed   += ctx => Jump2Pressed = true;
-        player2Map.FindAction("Crouch").performed += ctx => Crouch2Held = true;
-        player2Map.FindAction("Crouch").canceled  += ctx => Crouch2Held = false;
-        player2Map.FindAction("Fire").performed   += ctx => { Fire2Pressed = true; Fire2Held = true; };
-        player2Map.FindAction("Fire").canceled    += ctx => Fire2Held = false;
-
-        // UI
-        uiMap.FindAction("Cancel").performed += ctx => CancelPressed = true;
+        cancelAction = uiMap.FindAction("Cancel", throwIfNotFound: true);
+        cancelAction.performed += OnCancelPerformed;
     }
 
     private void OnEnable()
@@ -79,17 +71,44 @@ public class GameInput : MonoBehaviour
         uiMap?.Disable();
     }
 
+    private void Update()
+    {
+        var gamepads = Gamepad.all;
+        Gamepad player1Gamepad = gamepads.Count > 0 ? gamepads[0] : null;
+        Gamepad player2Gamepad = gamepads.Count > 1 ? gamepads[1] : null;
+
+        if (player1Gamepad != null)
+            player1.ApplyGamepad(player1Gamepad);
+        else if (lastPlayer1Gamepad != null)
+            player1.ClearGamepadInput();
+
+        if (player2Gamepad != null)
+            player2.ApplyGamepad(player2Gamepad);
+        else if (lastPlayer2Gamepad != null)
+            player2.ClearGamepadInput();
+
+        lastPlayer1Gamepad = player1Gamepad;
+        lastPlayer2Gamepad = player2Gamepad;
+    }
+
     private void LateUpdate()
     {
-        Jump1Pressed = false;
-        Jump2Pressed = false;
-        Fire1Pressed = false;
-        Fire2Pressed = false;
+        player1.ClearFrameFlags();
+        player2.ClearFrameFlags();
         CancelPressed = false;
     }
 
     private void OnDestroy()
     {
-        if (Instance == this) Instance = null;
+        if (cancelAction != null)
+            cancelAction.performed -= OnCancelPerformed;
+
+        player1.Unbind();
+        player2.Unbind();
+
+        if (Instance == this)
+            Instance = null;
     }
+
+    private void OnCancelPerformed(InputAction.CallbackContext context) => CancelPressed = true;
 }

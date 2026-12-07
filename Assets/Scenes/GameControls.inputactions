@@ -27,16 +27,6 @@
                     "priority": 0
                 },
                 {
-                    "name": "Crouch",
-                    "type": "Button",
-                    "id": "67bcef1c-dc37-480a-a806-21ebe895eb6f",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false,
-                    "priority": 0
-                },
-                {
                     "name": "Fire",
                     "type": "Button",
                     "id": "bef5ab94-6832-45c2-a8dc-d8fb819aad9d",
@@ -56,17 +46,6 @@
                     "processors": "",
                     "groups": "",
                     "action": "Jump",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "25490e8e-b98f-42d1-b500-70e87e1a41fb",
-                    "path": "<Keyboard>/s",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Crouch",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },
@@ -141,16 +120,6 @@
                     "priority": 0
                 },
                 {
-                    "name": "Crouch",
-                    "type": "Button",
-                    "id": "19195bb8-fe2a-4b3f-8045-3cca3dcdbed2",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false,
-                    "priority": 0
-                },
-                {
                     "name": "Fire",
                     "type": "Button",
                     "id": "3a72ae0b-51c5-4ee9-ac06-8038da020bf4",
@@ -203,17 +172,6 @@
                     "processors": "",
                     "groups": "",
                     "action": "Jump",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "120dadef-0758-42b0-81a8-d08626f56491",
-                    "path": "<Keyboard>/downArrow",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Crouch",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

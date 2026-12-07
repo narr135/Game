@@ -1,24 +1,15 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UI;
 
-public class hp2 : MonoBehaviour
+public class hp2 : HealthBarUI
 {
-    public Image HealthBar;
-    public float curHealth;
-    public static float mHealth = 100f;
-    Player2Movement Player2;
+    private Player2Movement player;
 
-    public void Start()
-    {
-        HealthBar = GetComponent<Image>();
-        Player2 = FindAnyObjectByType<Player2Movement>();
-    }
+    protected override float CurrentHealth => player != null ? player.Health : 0f;
+    protected override float MaxHealth => player != null ? player.MaxHealth : 100f;
 
-    public void Update()
+    protected override void Start()
     {
-        curHealth = Player2Movement.health2;
-        HealthBar.fillAmount = curHealth / mHealth;
+        base.Start();
+        player = FindAnyObjectByType<Player2Movement>();
     }
 }

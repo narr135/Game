@@ -1,0 +1,20 @@
+# Kenney Audio Notices
+
+The SFX files in `Assets/Resources/Audio/SFX` are from Kenney game audio packs.
+
+Source pages:
+- Impact Sounds: https://kenney.nl/assets/impact-sounds
+- RPG Audio: https://kenney.nl/assets/rpg-audio
+- Interface Sounds: https://kenney.nl/assets/interface-sounds
+- Digital Audio: https://kenney.nl/assets/digital-audio
+
+License: Creative Commons Zero (CC0 1.0)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+CC0 means these sounds may be used, modified, and redistributed in commercial
+or non-commercial projects without attribution. Credit to Kenney is optional.
+
+Files were downloaded from the Kenney pack mirror at gamesounds.xyz. Original
+author: Kenney (https://kenney.nl).
+
+This notice is kept for provenance and license tracking.

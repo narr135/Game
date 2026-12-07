@@ -1,0 +1,24 @@
+# Sonniss Game Audio Notices
+
+`Assets/Resources/Audio/SFX/Swing/whoosh_short.wav`
+
+Original source:
+- Sonniss #GameAudioGDC Bundle 2019
+- Library: 3maze - Zwoosh
+- File: `org_short_R_to_L_002.wav`
+- Bundle page: https://sonniss.com/gameaudiogdc
+- License: https://sonniss.com/gdc-bundle-license/
+
+License summary:
+- Royalty-free for commercial and personal projects.
+- No attribution required.
+- May not redistribute the sounds as a standalone SFX library.
+- May not use the sounds for AI training/usage.
+
+Additional Sonniss source used for Player 2's double swing:
+- File used to build `double_whoosh.wav`: `swoosh_meta_L_R_006.wav`
+- Library: 3maze - Zwoosh
+- Same Sonniss #GameAudioGDC Bundle license terms as above.
+- `double_whoosh.wav` is an edited combination of two Sonniss whooshes
+  (`org_short_R_to_L_002.wav` and `swoosh_meta_L_R_006.wav`) with fades
+  and a 320 ms offset.

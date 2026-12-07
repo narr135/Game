@@ -1,0 +1,91 @@
+# Code Review / Refactor Notes
+
+Date: 2026-12-06
+Last update: fixes applied after review feedback.
+
+## Project
+
+- Unity `6000.6.0f1`
+- Input System `1.20.1`, URP
+- One scene: `Assets/Scenes/MainScene.unity`
+- Two fighters (`Player1`, `Player2`), `timer` game-flow component on `Game Manager`, health bars, pause menu, key guide, and rebind menu.
+- Git history is not usable (`git log` reports `bad object HEAD`); the project uses Plastic SCM.
+
+## Backups
+
+- `Backups/Scripts_before_refactor_20261206_150153.tar.gz`
+- Legacy duplicate assets moved to `Backups/legacy/`:
+  - `Scripts.zip`
+  - `GameControls.inputactions.txt`
+
+## Refactors Applied
+
+1. `CharacterMotorBase.cs` — shared 2D movement/jump/flip logic for `CharacterController1` and `CharacterController2`.
+2. `PlayerMovementBase.cs` — shared input, animation, health, attack, and death handling for both fighters.
+3. `HealthBarUI.cs` — shared health-bar rendering; `hp1` / `hp2` only find their fighter and supply values.
+4. `PlayerInputState.cs` + `GameInput.cs` — per-player input state; actions are unsubscribed on destroy.
+5. `BindingCatalog.cs` — one source of truth for rebind/key-guide rows.
+6. `timer.cs` — cleaned game-state and pause transitions (details below).
+7. `InputRebinder.cs` — safe load of saved rebinds, conflict detection, and correct action re-enable behavior.
+8. Player initialization moved to `Awake` so health/references are ready before `timer.Start` disables players.
+
+## Feedback Accepted As-Is
+
+- Player 2's double `Attack2` animation event (double damage) is intentional.
+- Stun timers are allowed to be asymmetric; only the inverted condition was treated as a bug.
+- Combat values are fine as numbers.
+- `GameObject.Find` string-name lookups are acceptable.
+- Existing class/file names are kept (`timer`, `hp1`, `hp2`, etc.). New variables use normal C# conventions.
+
+## Fixes Applied
+
+### Combat and Health
+
+- **Instance-based health**: removed `Player1Movement.health` / `Player2Movement.health2` statics.
+  - `PlayerMovementBase` now owns `Health`, `MaxHealth`, and `TakeDamage`.
+  - `hp1` / `hp2` read the fighter's instance health.
+- **Exposed combat values**: `maxHealth` and `attackDamage` are serialized fields on the fighter components, editable in the Inspector. Existing `attackRange`, `runSpeed`, and stun durations were already serialized.
+- **Victim-side hitstun**: damage now starts a per-fighter stun timer; attack/hitstun no longer re-enables the opponent through animation callbacks.
+- **Inverted Player 2 stun condition fixed**: `stunDuration2` now counts down while positive, matching the intended timer behavior.
+- **Single hit per attack**: `PerformAttack` stops after the first valid opposing collider, so extra colliders cannot apply damage multiple times.
+
+### Game Flow / Timer
+
+- **Pause during Game Over fixed**: pausing no longer gets immediately overridden by `GameOver()`.
+- **Game Over is no longer executed every frame**: the restart check moved to `Update`; `GameOver()` only performs the state transition.
+- **Paused/rebinding input is ignored**: holding Fire while paused or rebinding no longer starts the countdown or changes `Time.timeScale`.
+- **Countdown cleanup fixed**:
+  - Cancelling the countdown restores the start prompt and game name.
+  - `GameStart` clears the countdown UI instead of briefly re-showing it.
+  - Holding Fire after the match starts no longer runs a hidden countdown.
+- **Game flow state machine**: the timer now uses a `Phase` enum instead of four independent booleans. Pause/resume preserves attack and stun state.
+
+### Rebinding
+
+- Invalid saved rebind JSON is caught, logged, and cleared instead of throwing.
+- Rebinding no longer force-enables an action when its map was disabled.
+- New binding conflicts are rejected, restored, and shown in the rebind overlay.
+
+## Validation
+
+- `dotnet build`: success, 0 errors.
+- Unity batch-mode import/compile: exit code 0, no compiler errors.
+- Temporary editor validation loaded `MainScene` and confirmed:
+  - New serialized values initialize correctly (`maxHealth = 100`, `attackDamage = 30`).
+  - All moved serialized references still resolve.
+  - Health-bar components can find their fighters.
+  - All original animator/controller/attack references are intact.
+  - Instance damage works (`100 -> 70` after a 30-damage hit) and the health bar reflects it.
+  - The damaged fighter re-enables itself, not the opponent.
+  - Stun timers reset on every hit and expire without re-enabling the opponent.
+  - Pausing during Game Over works and resuming returns to the Game Over screen.
+  - Countdown cleanup works and does not keep running after the match starts.
+  - Invalid saved rebind JSON is caught, cleared, and does not throw.
+- Result: `REFACTOR_VALIDATION_OK`. Temporary validation script removed.
+
+## Remaining / Intentional
+
+- `RebindButton.cs` is still unused by the current scene; kept as an optional reusable component.
+- `GameControls.cs` is generated by the Input System; do not edit manually.
+- Existing names such as `timer`, `hp1`, and `hp2` are intentionally retained.
+- Binding conflicts are rejected and restored rather than auto-swapped.

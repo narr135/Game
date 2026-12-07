@@ -19,7 +19,8 @@ public class RebindButton : MonoBehaviour
 
     private void OnClick()
     {
-        InputRebinder.Instance.StartRebind(actionMapName, actionName, bindingIndex);
+        if (InputRebinder.Instance != null)
+            InputRebinder.Instance.StartRebind(actionMapName, actionName, bindingIndex);
     }
 
     private void OnDestroy()

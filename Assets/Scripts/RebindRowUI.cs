@@ -8,7 +8,6 @@ public class RebindRowUI : MonoBehaviour
     [SerializeField] private TextMeshProUGUI actionLabel;
     [SerializeField] private Button rebindButton;
     [SerializeField] private TextMeshProUGUI bindingLabel;
-    [SerializeField] private Image buttonBackground;
 
     private string mapName;
     private string actionName;
@@ -48,7 +47,9 @@ public class RebindRowUI : MonoBehaviour
 
     private void OnRebindClicked()
     {
+        GameAudio.Instance?.Play(Sfx.UiClick);
         var rebinder = InputRebinder.Instance;
-        rebinder.StartRebind(mapName, actionName, bindingIndex);
+        if (rebinder != null)
+            rebinder.StartRebind(mapName, actionName, bindingIndex);
     }
 }

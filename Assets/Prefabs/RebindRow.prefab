@@ -290,7 +290,7 @@ MonoBehaviour:
   m_IgnoreLayout: 0
   m_MinWidth: -1
   m_MinHeight: -1
-  m_PreferredWidth: 220
+  m_PreferredWidth: 250
   m_PreferredHeight: -1
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
@@ -561,4 +561,3 @@ MonoBehaviour:
   actionLabel: {fileID: 3163480123068247354}
   rebindButton: {fileID: 7326244017896361907}
   bindingLabel: {fileID: 8070264821499146206}
-  buttonBackground: {fileID: 0}

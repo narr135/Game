@@ -1,9 +1,9 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using TMPro;
-using UnityEngine.UI;
 
 public class InputRebinder : MonoBehaviour
 {
@@ -19,10 +19,12 @@ public class InputRebinder : MonoBehaviour
     [SerializeField] private string rebindsPrefsKey = "inputRebinds";
 
     public InputActionAsset Actions => inputActions;
+    public bool IsRebinding => currentRebind != null;
 
     public event Action OnRebindsChanged;
 
     private InputActionRebindingExtensions.RebindingOperation currentRebind;
+    private Coroutine messageRoutine;
 
     private void Awake()
     {
@@ -42,7 +44,6 @@ public class InputRebinder : MonoBehaviour
 
     public void StartRebind(string mapName, string actionName, int bindingIndex)
     {
-
         var action = inputActions.FindActionMap(mapName)?.FindAction(actionName);
         if (action == null)
         {
@@ -51,9 +52,17 @@ public class InputRebinder : MonoBehaviour
         }
 
         currentRebind?.Cancel();
+        HideOverlay();
+
+        string playerName = mapName == "Player1" ? "Player 1"
+            : mapName == "Player2" ? "Player 2"
+            : mapName;
 
         if (rebindOverlay != null) rebindOverlay.SetActive(true);
-        if (rebindText != null) rebindText.text = $"Press a key for {actionName}...";
+        if (rebindText != null) rebindText.text = $"Press a key for {playerName}: {actionName}...";
+
+        bool actionWasEnabled = action.enabled;
+        string oldOverride = action.bindings[bindingIndex].overridePath;
 
         action.Disable();
 
@@ -62,26 +71,117 @@ public class InputRebinder : MonoBehaviour
             .WithControlsExcluding("<Mouse>/delta")
             .WithCancelingThrough("<Keyboard>/escape")
             .OnMatchWaitForAnother(0.1f)
-            .OnComplete(op => FinishRebind(action, bindingIndex, op, true))
-            .OnCancel(op => FinishRebind(action, bindingIndex, op, false))
+            .OnComplete(op => FinishRebind(action, bindingIndex, op, true, actionWasEnabled, oldOverride))
+            .OnCancel(op => FinishRebind(action, bindingIndex, op, false, actionWasEnabled, oldOverride))
             .Start();
+    }
+
+    public void CancelCurrentRebind()
+    {
+        currentRebind?.Cancel();
+        if (currentRebind == null)
+            HideOverlay();
     }
 
     private void FinishRebind(InputAction action, int bindingIndex,
                               InputActionRebindingExtensions.RebindingOperation operation,
-                              bool success)
+                              bool success, bool actionWasEnabled, string oldOverride)
     {
         operation.Dispose();
         currentRebind = null;
 
-        if (rebindOverlay != null) rebindOverlay.SetActive(false);
-        action.Enable();
+        if (actionWasEnabled && !action.enabled)
+            action.Enable();
 
-        if (success)
+        if (!success)
         {
-            SaveRebinds();
-            OnRebindsChanged?.Invoke();
+            HideOverlay();
+            return;
         }
+
+        string conflictingOwner = FindConflict(action, bindingIndex);
+        if (conflictingOwner != null)
+        {
+            RestoreBinding(action, bindingIndex, oldOverride);
+            OnRebindsChanged?.Invoke();
+            ShowMessage($"That key is already used by {conflictingOwner}.");
+            return;
+        }
+
+        HideOverlay();
+        SaveRebinds();
+        OnRebindsChanged?.Invoke();
+    }
+
+    private string FindConflict(InputAction action, int bindingIndex)
+    {
+        if (inputActions == null)
+            return null;
+
+        var binding = action.bindings[bindingIndex];
+        if (binding.isComposite)
+            return null;
+
+        string path = binding.effectivePath;
+        if (string.IsNullOrEmpty(path))
+            return null;
+
+        foreach (var map in inputActions.actionMaps)
+        {
+            foreach (var other in map.actions)
+            {
+                for (int i = 0; i < other.bindings.Count; i++)
+                {
+                    if (ReferenceEquals(other, action) && i == bindingIndex)
+                        continue;
+
+                    var otherBinding = other.bindings[i];
+                    if (otherBinding.isComposite || otherBinding.effectivePath != path)
+                        continue;
+
+                    return $"{map.name}/{other.name}";
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static void RestoreBinding(InputAction action, int bindingIndex, string oldOverride)
+    {
+        if (string.IsNullOrEmpty(oldOverride))
+            action.RemoveBindingOverride(bindingIndex);
+        else
+            action.ApplyBindingOverride(bindingIndex, oldOverride);
+    }
+
+    private void ShowMessage(string message)
+    {
+        if (rebindOverlay != null) rebindOverlay.SetActive(true);
+        if (rebindText != null) rebindText.text = message;
+
+        if (messageRoutine != null)
+            StopCoroutine(messageRoutine);
+
+        messageRoutine = StartCoroutine(HideMessageAfterDelay());
+    }
+
+    private IEnumerator HideMessageAfterDelay()
+    {
+        yield return new WaitForSecondsRealtime(1.5f);
+        messageRoutine = null;
+        HideOverlay();
+    }
+
+    private void HideOverlay()
+    {
+        if (messageRoutine != null)
+        {
+            StopCoroutine(messageRoutine);
+            messageRoutine = null;
+        }
+
+        if (rebindOverlay != null) rebindOverlay.SetActive(false);
     }
 
     public void SaveRebinds()
@@ -101,7 +201,19 @@ public class InputRebinder : MonoBehaviour
         string json = PlayerPrefs.GetString(rebindsPrefsKey);
         if (string.IsNullOrEmpty(json)) return;
 
-        inputActions.LoadBindingOverridesFromJson(json);
+        try
+        {
+            inputActions.LoadBindingOverridesFromJson(json);
+        }
+        catch (Exception exception)
+        {
+            Debug.LogWarning($"Could not load saved input rebinds. Resetting them.\n{exception.Message}");
+            inputActions.RemoveAllBindingOverrides();
+            PlayerPrefs.DeleteKey(rebindsPrefsKey);
+            PlayerPrefs.Save();
+            return;
+        }
+
         Debug.Log($"Loaded overrides:\n{json}");
 
         OnRebindsChanged?.Invoke();
@@ -138,7 +250,7 @@ public class InputRebinder : MonoBehaviour
         { "Backspace",     "Bksp" },
         { "Enter",         "Enter" },
         { "Numpad Enter",  "NumEnter" },
-        { "Space",         "Space" }, 
+        { "Space",         "Space" },
     };
 
     public string GetBindingDisplay(string mapName, string actionName, int bindingIndex)
@@ -154,6 +266,7 @@ public class InputRebinder : MonoBehaviour
 
         return ShortNames.TryGetValue(raw, out var shortName) ? shortName : raw;
     }
+
     private void OnDestroy()
     {
         currentRebind?.Dispose();
